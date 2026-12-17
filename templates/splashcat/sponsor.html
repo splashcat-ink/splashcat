@@ -2,26 +2,55 @@
 
 {% load static %}
 
-{% block title %}Splashcat Supporter{% endblock %}
+{% block title %}Sponsor{% endblock %}
 
 {% block content %}
-    <h1 class="text-4xl font-splatoon1">Splashcat Supporter</h1>
-    <p class="text-lg max-w-prose">
-        Help fund hosting and development for Splashcat. Thank you for supporting independent work!
+    <h1 class="text-4xl">
+        Heya!
+    </h1>
+    
+    <p class="prose-xl max-w-prose prose-a:text-blue-500 prose-a:underline">
+        Splashcat is developed primarily by <a href="{% url 'profile' 'catgirl' %}">Saige</a> (that's me!) with help
+        from
+        <a href="https://github.com/splashcat-ink">friends</a>. Please consider supporting my work by becoming a
+        sponsor! Splashcat is expensive for me to host so it helps me so much.
+        It would mean a lot to me!! You also get this cool little badge on your profile page!
     </p>
 
+    <div class="text-lg py-2">
+        <img src="{% static 'images/splashcat-sponsor-badge.png' %}?format=png" alt="Splashcat Sponsor"
+             class="h-12 w-12 inline-block [image-rendering:pixelated]">
+        <-- that's the cool badge!
+    </div>
+
+    <div class="text-sm">
+        Payments are processed through <a href="https://stripe.com/" class="underline text-blue-500">Stripe</a>.
+    </div>
+
     <div class="py-5">
-        <h2 class="text-2xl font-splatoon1">US$20/year</h2>
-        <p>Before any applicable tax. Payments are processed by Stripe.</p>
-        <ul class="list-disc list-inside text-lg max-w-prose py-3">
-            <li>Set a favorite color for sub and special weapon icons.</li>
-            <li>Set a custom page background.</li>
+        <h2 class="text-2xl font-splatoon1">Sponsor Features</h2>
+        <ul class="list-disc list-inside text-lg max-w-prose">
             <li>
-                Show a supporter badge on your profile.
-                <img src="{% static 'images/splashcat-sponsor-badge.png' %}?format=png" alt="Splashcat supporter"
+                Sponsor Badge
+                <img src="{% static 'images/splashcat-sponsor-badge.png' %}?format=png" alt="Splashcat Sponsor"
                      class="h-8 w-8 inline-block [image-rendering:pixelated]">
             </li>
+            <li>
+                Favorite Color
+                <p class="text-md ml-8">
+                    Set a favorite color to be used for sub and special weapon icons on your profile and elsewhere on
+                    Splashcat.
+                </p>
+            </li>
+            <li>
+                Page Backgrounds
+                <p class="text-md ml-8">
+                    Configure a background image to be shown on your profile and battle pages!
+                </p>
+            </li>
         </ul>
+
+        
         {% if user.has_paid_customization %}
             <a href="{% url 'users:settings' %}" class="inline-block py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
                 Manage your subscription in Settings
@@ -31,7 +60,7 @@
                 <form method="post" action="{% url 'sponsors:create_checkout_session' %}">
                     {% csrf_token %}
                     <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
-                        Become a Splashcat Supporter
+                        Sponsor
                     </button>
                 </form>
             {% else %}
@@ -44,11 +73,6 @@
             <p>New subscriptions are not available right now.</p>
         {% endif %}
     </div>
-
-    <p class="py-2">
-        You can also <a href="https://github.com/sponsors/catgirlinspace" class="underline text-blue-500">donate on GitHub</a>
-        without subscribing. If you link your GitHub account, a public donation can earn recognition on Splashcat.
-    </p>
 
     <a href="https://climate.stripe.com/cLg3Ag" class="text-md py-2 font-semibold underline">
         <img src="{% static 'images/stripe-climate-badge.svg' %}" alt="Stripe Climate Badge"
