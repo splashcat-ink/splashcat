@@ -1,5 +1,10 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm as DjangoAuthenticationForm
+from django.contrib.auth.forms import (
+    AdminPasswordChangeForm,
+    AuthenticationForm as DjangoAuthenticationForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
 from django.utils.translation import gettext_lazy as _
 
 from users.models import User
@@ -26,13 +31,17 @@ class AccountSettingsForm(forms.ModelForm):
         labels = {
             "saved_favorite_color": _("Favorite Color"),
         }
-        help_texts = {
-            "saved_favorite_color": _("Shown when you sponsor Splashcat."),
-        }
         widgets = {
             "profile_cover": ImageWidget,
             "page_background": ImageWidget,
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.has_paid_customization:
+            # Omit paid fields entirely; a disabled ImageField still validates the stored file.
+            del self.fields["saved_favorite_color"]
+            del self.fields["page_background"]
 
     profile_picture = forms.ImageField(
         label=_("Profile Picture"),
@@ -100,6 +109,22 @@ class AuthenticationForm(DjangoAuthenticationForm):
                 self.error_messages['email_not_verified'],
                 code='email_not_verified',
             )
+
+
+class SavePasswordOnly:
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        if commit:
+            user.save(update_fields=["password"])
+        return user
+
+
+class PasswordResetConfirmForm(SavePasswordOnly, SetPasswordForm):
+    pass
+
+
+class AdminUserPasswordChangeForm(SavePasswordOnly, AdminPasswordChangeForm):
+    pass
 
 
 class ResendVerificationEmailForm(forms.Form):

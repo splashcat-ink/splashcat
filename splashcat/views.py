@@ -23,15 +23,13 @@ def home(request):
 
 
 def sponsor(request):
-    current_sponsors = User.objects.filter(github_link__is_sponsor=True, github_link__is_sponsor_public=True,
-                                           github_link__sponsorship_amount_usd__gte=5) \
-        .order_by('github_link__sponsorship_amount_usd').reverse()
-    if settings.DEBUG:
-        stripe_sponsors = User.objects.filter(stripe_customer_id__isnull=False)
-    else:
-        stripe_sponsors = User.objects.filter(_stripe_entitlements__contains="sponsor-badge")
+    github_supporters = User.objects.filter(
+        github_link__is_sponsor=True,
+        github_link__is_sponsor_public=True,
+    ).select_related("github_link").order_by("username")
     return render(request, 'splashcat/sponsor.html', {
-        'current_sponsors': list(stripe_sponsors) + list(current_sponsors),
+        'github_supporters': github_supporters,
+        'checkout_enabled': settings.STRIPE_CHECKOUT_ENABLED,
     })
 
 

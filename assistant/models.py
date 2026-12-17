@@ -2,7 +2,6 @@ import uuid
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
-from django.urls import reverse
 
 
 # Create your models here.
@@ -28,9 +27,6 @@ class Thread(models.Model):
             models.Index(fields=["content_type", "object_id"]),
         ]
 
-    def get_absolute_url(self):
-        return reverse('assistant:view_thread', args=[str(self.id)])
-
     def __str__(self):
         return f"Thread {self.id} - {self.openai_thread_id} - @{self.creator.username}"
 
@@ -40,6 +36,3 @@ class SharedThread(models.Model):
     creator = models.ForeignKey('users.User', on_delete=models.CASCADE)
     thread = models.ForeignKey(Thread, on_delete=models.CASCADE)
     data = models.JSONField()
-
-    def get_absolute_url(self):
-        return reverse('assistant:view_shared_thread', args=[str(self.uuid)])

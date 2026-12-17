@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block opengraph_head %}
-    <meta property="og:title" content="{{ profile_user.display_name }}'s Album'">
+    <meta property="og:title" content="{{ profile_user.display_name }}'s Album">
 
     <meta property="og:description" content="Splashcat is an award-winning service that records battle data for later analysis.">
 
@@ -24,7 +24,7 @@
             {% include 'users/profile_sidebar.html' with profile=profile_user %}
         
             <button class="share-button inline w-fit"
-                    data-url="https://splashcat.ink/@{{ profile_user.username }}/album/?share&cache={{ profile_user.album_images.count }}"
+                    data-url="https://splashcat.ink/@{{ profile_user.username }}/album/?share&cache={{ page.paginator.count }}"
                     data-content-type="ProfileAlbumImages"
                     data-share-type="webShare"
             >
@@ -36,7 +36,7 @@
             </button>
 
             <button class="share-button inline w-fit"
-                    data-url="https://splashcat.ink/@{{ profile_user.username }}/album/?share&cache={{ profile_user.album_images.count }}"
+                    data-url="https://splashcat.ink/@{{ profile_user.username }}/album/?share&cache={{ page.paginator.count }}"
                     data-content-type="ProfileAlbumImages"
                     data-share-type="clipboard"
             >
@@ -57,11 +57,34 @@
         </div>
 
         <div class="flex grow flex-col gap-2">
-            <div class="flex flex-ror gap-4">
-                <h2 class="text-3xl font-splatoon1">Album</h2>
-            </div>
-
-            {% include "includes/nuxt_iframe.html" with path="/@"|add:profile_user.username|add:"/album" %}
+            <h2 class="text-3xl font-splatoon1">Album</h2>
+            <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {% for photo in page %}
+                    <li>
+                        {% with url=photo.image.url %}
+                            <a href="{{ url }}">
+                                <img src="{{ url }}?optimizer=image&amp;width=640"
+                                     alt="Splatoon album photo uploaded {{ photo.uploaded_at|date:'Y-m-d' }}"
+                                     width="{{ photo.width }}" height="{{ photo.height }}"
+                                     loading="lazy" decoding="async" class="w-full h-auto rounded">
+                            </a>
+                        {% endwith %}
+                    </li>
+                {% empty %}
+                    <li>No album photos yet.</li>
+                {% endfor %}
+            </ul>
+            {% if page.has_other_pages %}
+                <nav class="flex flex-wrap items-center gap-4" aria-label="Album pages">
+                    {% if page.has_previous %}
+                        <a href="?page={{ page.previous_page_number }}" class="underline">Previous</a>
+                    {% endif %}
+                    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+                    {% if page.has_next %}
+                        <a href="?page={{ page.next_page_number }}" class="underline">Next</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
         </div>
     </div>
 {% endblock %}

@@ -2,143 +2,53 @@
 
 {% load static %}
 
-{% block title %}
-    Sponsor
-{% endblock %}
+{% block title %}Splashcat Supporter{% endblock %}
 
 {% block content %}
-    <h1 class="text-4xl">
-        Heya!
-    </h1>
-
-    <p class="prose-xl max-w-prose prose-a:text-blue-500 prose-a:underline">
-        Splashcat is developed primarily by <a href="{% url 'profile' 'catgirl' %}">Saige</a> (that's me!) with help
-        from
-        <a href="https://github.com/splashcat-ink">friends</a>. Please consider supporting my work by becoming a
-        sponsor! Splashcat is expensive for me to host so it helps me so much.
-        It would mean a lot to me!! You also get this cool little badge on your profile page!
+    <h1 class="text-4xl font-splatoon1">Splashcat Supporter</h1>
+    <p class="text-lg max-w-prose">
+        Help fund hosting and development for Splashcat. Thank you for supporting independent work!
     </p>
 
-    <div class="text-lg py-2">
-        <img src="{% static 'images/splashcat-sponsor-badge.png' %}?format=png" alt="Splashcat Sponsor"
-             class="h-12 w-12 inline-block [image-rendering:pixelated]">
-        <-- that's the cool badge!
-    </div>
-
-    <div class="text-sm">
-        Payments are processed through <a href="https://stripe.com/" class="underline text-blue-500">Stripe</a>.
-    </div>
-
     <div class="py-5">
-        <h2 class="text-2xl font-splatoon1">Sponsor Features</h2>
-        <ul class="list-disc list-inside text-lg max-w-prose">
+        <h2 class="text-2xl font-splatoon1">US$20/year</h2>
+        <p>Before any applicable tax. Payments are processed by Stripe.</p>
+        <ul class="list-disc list-inside text-lg max-w-prose py-3">
+            <li>Set a favorite color for sub and special weapon icons.</li>
+            <li>Set a custom page background.</li>
             <li>
-                Sponsor Badge
-                <img src="{% static 'images/splashcat-sponsor-badge.png' %}?format=png" alt="Splashcat Sponsor"
+                Show a supporter badge on your profile.
+                <img src="{% static 'images/splashcat-sponsor-badge.png' %}?format=png" alt="Splashcat supporter"
                      class="h-8 w-8 inline-block [image-rendering:pixelated]">
-                <p class="text-sm ml-8 text-gray-500">
-                    Must configure GitHub sponsorship privacy as public to display.
-                </p>
-            </li>
-            <li>
-                Favorite Color
-                <p class="text-md ml-8">
-                    Set a favorite color to be used for sub and special weapon icons on your profile and elsewhere on
-                    Splashcat.
-                </p>
-                <p class="text-sm ml-8 text-gray-500">
-                    Sponsorship privacy does not affect this feature.
-                </p>
-            </li>
-            <li>
-                Page Backgrounds
-                <p class="text-md ml-8">
-                    Configure a background image to be shown on your profile and battle pages!
-                </p>
-                <p class="text-sm ml-8 text-gray-500">
-                    Sponsorship privacy does not affect this feature.
-                </p>
             </li>
         </ul>
-        <div class="flex flex-row gap-2 pt-2">
-            <form method="post" action="{% url 'sponsors:create_checkout_session' "price_1Oq6QeCJmzupkZn7tS58WNCG" %}">
-                {% csrf_token %}
-                <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
-                    $5/month
-                </button>
-            </form>
-            <form method="post" action="{% url 'sponsors:create_checkout_session' "price_1Oq6SlCJmzupkZn745HUIbFJ" %}">
-                {% csrf_token %}
-                <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
-                    $50/year
-                </button>
-            </form>
-        </div>
+        {% if user.has_paid_customization %}
+            <a href="{% url 'users:settings' %}" class="inline-block py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
+                Manage your subscription in Settings
+            </a>
+        {% elif checkout_enabled %}
+            {% if user.is_authenticated %}
+                <form method="post" action="{% url 'sponsors:create_checkout_session' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
+                        Become a Splashcat Supporter
+                    </button>
+                </form>
+            {% else %}
+                <a href="{% url 'users:login' %}?next={% url 'sponsor' %}"
+                   class="inline-block py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
+                    Sign in to subscribe
+                </a>
+            {% endif %}
+        {% else %}
+            <p>New subscriptions are not available right now.</p>
+        {% endif %}
     </div>
 
-    <div class="py-5">
-        <h2 class="text-2xl font-splatoon1">S+ponsor Features</h2>
-        <ul class="list-disc list-inside text-lg max-w-prose">
-            <li>
-                AI Battle Descriptions
-                <p class="text-md ml-8">
-                    Battles uploaded to Splashcat will have a short AI generated description added to them. Perfect for
-                    sharing your battles on social media!
-                </p>
-                <p class="text-sm ml-8 text-gray-500">
-                    Sponsorship privacy does not affect this feature.
-                </p>
-            </li>
-            <li><span class="font-splatoon1">+</span> All Sponsor Features</li>
-        </ul>
-        <div class="flex flex-row gap-2 pt-2">
-            <form method="post" action="{% url 'sponsors:create_checkout_session' "price_1Oq6TJCJmzupkZn7Zc0DIimS" %}">
-                {% csrf_token %}
-                <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
-                    $10/month
-                </button>
-            </form>
-            <form method="post" action="{% url 'sponsors:create_checkout_session' "price_1Oq6TTCJmzupkZn7TcGChz6l" %}">
-                {% csrf_token %}
-                <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
-                    $100/year
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <div class="py-5">
-        <h2 class="text-2xl font-splatoon1">Xponsor Features</h2>
-        <ul class="list-disc list-inside text-lg max-w-prose">
-            <li>
-                Splashcat Assistant
-                <p class="text-md ml-8">
-                    Receive insights on your battle data and create new battle groups with Splashcat Assistant.
-                    <a href="https://splashcat.ink/assistant/threads/shared/7a6226d0-083c-47af-97de-be2f20aca86c/"
-                       class="text-blue-500 underline text-base">Example Thread</a>
-                </p>
-                <p class="text-sm ml-8 text-gray-500">
-                    Sponsorship privacy does not affect this feature.
-                </p>
-            </li>
-            <li><span class="font-splatoon1">+</span> All Sponsor and S+ponsor Features</li>
-        </ul>
-
-        <div class="flex flex-row gap-2 pt-2">
-            <form method="post" action="{% url 'sponsors:create_checkout_session' "price_1Oq6UMCJmzupkZn7pwnBvGVG" %}">
-                {% csrf_token %}
-                <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
-                    $15/month
-                </button>
-            </form>
-            <form method="post" action="{% url 'sponsors:create_checkout_session' "price_1Oq6UaCJmzupkZn7DRvUZR1l" %}">
-                {% csrf_token %}
-                <button type="submit" class="py-2 px-4 rounded bg-pink-600 hover:bg-pink-700">
-                    $150/year
-                </button>
-            </form>
-        </div>
-    </div>
+    <p class="py-2">
+        You can also <a href="https://github.com/sponsors/catgirlinspace" class="underline text-blue-500">donate on GitHub</a>
+        without subscribing. If you link your GitHub account, a public donation can earn recognition on Splashcat.
+    </p>
 
     <a href="https://climate.stripe.com/cLg3Ag" class="text-md py-2 font-semibold underline">
         <img src="{% static 'images/stripe-climate-badge.svg' %}" alt="Stripe Climate Badge"
@@ -146,12 +56,11 @@
         Splashcat contributes 1% to remove CO<sub>2</sub> from the atmosphere.
     </a>
 
-    {% if current_sponsors|length > 0 %}
-        <h2 class="font-splatoon1 text-xl">Current Sponsors</h2>
-
+    {% if github_supporters %}
+        <h2 class="font-splatoon1 text-xl">Public GitHub supporters</h2>
         <div class="flex flex-row gap-2 flex-wrap">
-            {% for sponsor in current_sponsors %}
-                {% include "users/includes/user-link.html" with user=sponsor show_splashtag=True %}
+            {% for supporter in github_supporters %}
+                {% include "users/includes/user-link.html" with user=supporter show_splashtag=True %}
             {% endfor %}
         </div>
     {% endif %}

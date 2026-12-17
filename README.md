@@ -75,7 +75,7 @@ security issues. Do **not** use a public GitHub issue.
 
 ## Donating
 
-Sponsoring me will support Splashcat and its server costs. Getting the $5+ monthly tier also gives you some little
+Sponsoring me will support Splashcat and its server costs. It also gives you some little
 additional features in Splashcat! For more details, see https://splashcat.ink/sponsor/.
 
 ## Contact

@@ -16,7 +16,7 @@ from django.conf import settings
 
 from battles.schema import BattlesQuery, BattlesMutation
 from splatnet_album.schema import SplatNetAlbumQuery, SplatNetAlbumMutation
-from users.schema import UsersQuery, UsersMutation
+from users.schema import UsersQuery
 
 
 @strawberry.type(name="Query")
@@ -25,7 +25,7 @@ class Query(BattlesQuery, UsersQuery, SplatNetAlbumQuery):
 
 
 @strawberry.type(name="Mutation")
-class Mutation(BattlesMutation, UsersMutation, SplatNetAlbumMutation):
+class Mutation(BattlesMutation, SplatNetAlbumMutation):
     pass
 
 

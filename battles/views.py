@@ -15,11 +15,10 @@ from battles.data_exports import get_latest_export_download_url
 from battles.models import *
 from battles.parsers.splashcat import parse_splashcat
 from battles.parsers.splatnet3 import parse_splatnet3
-from battles.tasks import generate_battle_description
 from battles.utils import BattleAlreadyExistsError
 from splashcat.decorators import api_auth_required
 from splatnet_assets.models import Weapon
-from users.models import User, SponsorshipTiers
+from users.models import User
 
 
 # Create your views here.
@@ -240,9 +239,6 @@ def upload_battle(request):
         related_video.battle = battle
         related_video.save()
         related_video.update_video_thumbnail()
-
-    if "ai-battle-descriptions" in user.entitlements:
-        generate_battle_description.delay(battle.id)
 
     return JsonResponse({
         'status': 'ok',

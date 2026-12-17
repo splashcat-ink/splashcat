@@ -60,9 +60,6 @@ class StrawberryBattle(relay.Node):
     splatfest_festival_shells: auto
     power: auto
     challenge: Challenge
-    gpt_description: auto
-    gpt_description_generated: auto
-    gpt_description_generated_at: auto
     teams: List["StrawberryTeam"]
 
     @strawberry_django.field()

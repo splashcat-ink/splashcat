@@ -16,9 +16,9 @@ from pathlib import Path
 from socket import gethostname, gethostbyname
 
 import dj_database_url
-import stripe
 from corsheaders.defaults import default_headers as cors_default_headers
 from django.conf import global_settings, settings
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 from graphql import GraphQLError
 from sentry_sdk.integrations.strawberry import StrawberryIntegration
@@ -42,12 +42,17 @@ GITHUB_PERSONAL_ACCESS_TOKEN = os.environ.get('GITHUB_PERSONAL_ACCESS_TOKEN')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
+SPLASHCAT_FLY_RUNTIME = os.environ.get("SPLASHCAT_FLY_RUNTIME") == "True"
 ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if not DEBUG else ["*"]
-try:
-    ALLOWED_HOSTS += [gethostname(), gethostbyname(gethostname()), ]
-except socket.gaierror:
-    pass
-CSRF_TRUSTED_ORIGINS = ['https://splashcat.fly.dev', 'https://splashcat.ink', 'http://splashcat.internal']
+CSRF_TRUSTED_ORIGINS = ['https://splashcat.ink']
+if SPLASHCAT_FLY_RUNTIME:
+    try:
+        ALLOWED_HOSTS += [gethostname(), gethostbyname(gethostname())]
+    except socket.gaierror:
+        pass
+    CSRF_TRUSTED_ORIGINS += ['https://splashcat.fly.dev', 'http://splashcat.internal']
+# The app port is reachable only through Fly Proxy or the host Caddy network.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CORS_URLS_REGEX = r"^/(graphql$|openid/.*|@[\w.@+-]+\.json$)"
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_HEADERS = (
@@ -57,10 +62,6 @@ CORS_ALLOW_HEADERS = (
 
 FLY_REGION = os.environ.get('FLY_REGION', 'iad')
 FLY_PRIMARY_REGION = os.environ.get('PRIMARY_REGION', 'iad')
-FLY_API_HOSTNAME = os.environ.get('FLY_API_HOSTNAME', 'https://api.machines.dev')
-FLY_API_TOKEN = os.environ.get('FLY_API_TOKEN')
-
-NUXT_IFRAME_HOST = os.environ.get('NUXT_IFRAME_HOST', 'https://new.splashcat.ink')
 
 SITE_ID = 1
 
@@ -114,7 +115,6 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    'splashcat.middleware.FlyDotIoMiddleware',  # handles redirecting to the primary region based on cookie and method
     # 'silk.middleware.SilkyMiddleware',
     'django_htmx.middleware.HtmxMiddleware',
     'strawberry_django.middlewares.debug_toolbar.DebugToolbarMiddleware',
@@ -127,9 +127,13 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'splashcat.middleware.PostgresReadOnlyMiddleware',  # redirects to primary region when a read only error occurs
-    'splashcat.middleware.NoIndexMiddleware',  # don't index fly.dev
 ]
+if SPLASHCAT_FLY_RUNTIME:
+    MIDDLEWARE.insert(0, 'splashcat.middleware.FlyDotIoMiddleware')
+    MIDDLEWARE += [
+        'splashcat.middleware.PostgresReadOnlyMiddleware',
+        'splashcat.middleware.NoIndexMiddleware',
+    ]
 
 LOGGING = {
     "version": 1,
@@ -188,7 +192,6 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.request',
                 'splashcat.context_processors.share_query_param',
-                'splashcat.context_processors.nuxt_iframe_host',
             ],
         },
     },
@@ -201,8 +204,11 @@ WSGI_APPLICATION = 'splashcat.wsgi.application'
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
 database_url = os.environ.get("DATABASE_URL")
+collecting_static = sys.argv[1:2] == ['collectstatic']
+if not database_url and not DEBUG and not collecting_static:
+    raise ImproperlyConfigured("DATABASE_URL is required in production.")
 
-if database_url is None or (len(sys.argv) > 1 and sys.argv[1] == 'collectstatic'):
+if not database_url or collecting_static:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -212,7 +218,7 @@ if database_url is None or (len(sys.argv) > 1 and sys.argv[1] == 'collectstatic'
 else:
     database_connection_details = dj_database_url.parse(database_url)
 
-    if FLY_REGION != FLY_PRIMARY_REGION:
+    if SPLASHCAT_FLY_RUNTIME and FLY_REGION != FLY_PRIMARY_REGION:
         database_connection_details["PORT"] = 5433
 
     if database_connection_details.get("OPTIONS"):
@@ -354,11 +360,12 @@ if SENTRY_DSN:
         profiles_sample_rate=0.1,
     )
 
-    sentry_sdk.set_context("fly.io", {
-        "current_region": os.environ.get("FLY_REGION"),
-        "primary_region": os.environ.get("PRIMARY_REGION"),
-    })
-    sentry_sdk.set_tag("fly_region", os.environ.get("FLY_REGION"))
+    if SPLASHCAT_FLY_RUNTIME:
+        sentry_sdk.set_context("fly.io", {
+            "current_region": os.environ.get("FLY_REGION"),
+            "primary_region": os.environ.get("PRIMARY_REGION"),
+        })
+        sentry_sdk.set_tag("fly_region", os.environ.get("FLY_REGION"))
 
 # Celery
 
@@ -408,9 +415,6 @@ OIDC_USERINFO = 'splashcat.oidc_provider_settings.userinfo'
 OIDC_IDTOKEN_PROCESSING_HOOK = 'splashcat.oidc_provider_settings.idtoken_processing_hook'
 SITE_URL = 'https://splashcat.ink'
 OIDC_GRANT_TYPE_PASSWORD_ENABLE = True
-
-# OpenAI
-OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY')
 
 # Sessions
 
@@ -473,9 +477,13 @@ STRAWBERRY_DJANGO = {
 }
 
 STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY')
-STRIPE_WEBHOOK_SECRET = None
-# STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET')
-stripe.api_key = STRIPE_SECRET_KEY
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET')
+STRIPE_CUSTOMIZATION_PRICE_ID = os.environ.get('STRIPE_CUSTOMIZATION_PRICE_ID')
+STRIPE_LEGACY_PRICE_IDS = frozenset(
+    value.strip() for value in os.environ.get('STRIPE_LEGACY_PRICE_IDS', '').split(',') if value.strip()
+)
+STRIPE_PORTAL_CONFIGURATION_ID = os.environ.get('STRIPE_PORTAL_CONFIGURATION_ID')
+STRIPE_CHECKOUT_ENABLED = os.environ.get('STRIPE_CHECKOUT_ENABLED') == 'True'
 
 INDEXNOW_API_KEY = os.environ.get('INDEXNOW_API_KEY', 'indexnow-key')
 

@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from users.forms import AuthenticationForm
+from users.forms import AuthenticationForm, PasswordResetConfirmForm
 from users.views import *
 
 app_name = "users"
@@ -35,6 +35,7 @@ urlpatterns = [
          name='password_reset_done'),
     path("password-reset/confirm/<uidb64>/<token>/",
          auth_views.PasswordResetConfirmView.as_view(template_name="users/password_reset/confirm.html",
+                                                     form_class=PasswordResetConfirmForm,
                                                      success_url=reverse_lazy("users:password_reset_complete")),
          name='password_reset_confirm'),
     path("password-reset/complete/",

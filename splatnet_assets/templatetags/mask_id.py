@@ -5,7 +5,7 @@ from django.utils.crypto import get_random_string
 
 from splatnet_assets.fields import Color
 from splatnet_assets.models import SubWeapon, SpecialWeapon
-from users.models import User, SponsorshipTiers
+from users.models import User
 
 register = template.Library()
 
@@ -34,12 +34,12 @@ random_color_options = [
 def get_color(context, uploader: User, use_random_color: bool = False):
     if context.get('color'):
         return ''
+    color = uploader.favorite_color
     user = context.get('user')
-    if "favorite-color" in uploader.entitlements:
-        context['color'] = uploader.favorite_color
-    elif user and user.is_authenticated:
-        context['color'] = context['user'].favorite_color
-    if not context.get('color'):
-        context['color'] = random.choice(random_color_options) if use_random_color else uploader.battles.latest(
+    if color is None and user and user.is_authenticated:
+        color = user.favorite_color
+    if color is None:
+        color = random.choice(random_color_options) if use_random_color else uploader.battles.latest(
             "played_time").teams.first().color
+    context['color'] = color
     return ''

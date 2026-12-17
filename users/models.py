@@ -1,9 +1,5 @@
-import datetime
 import hashlib
-from array import array
 from datetime import timedelta
-from enum import Enum
-from io import BytesIO
 import re
 from PIL import Image, ImageOps
 import io
@@ -19,52 +15,14 @@ from django.db import models
 from django.db.models import Prefetch
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
 from django_choices_field import TextChoicesField
 
-import django.contrib.auth.models as django_auth_models
-
 from battles.models import Battle, Player
 from splatnet_assets.common_model_choices import XBattleDivisions, PlayerNameShown
 from splatnet_assets.fields import ColorField
-
-# Create your models here.
-
-sponsor_perks = {
-    "badge": {
-        "minimum_tier": "sponsor",
-    },
-    "favorite_color": {
-        "minimum_tier": "sponsor",
-    },
-    "gpt_description": {
-        "minimum_tier": "s+ponsor",
-    },
-    "assistant": {
-        "minimum_tier": "xponsor",
-    },
-}
-
-
-class SponsorshipTiers(Enum):
-    SPONSOR = "sponsor"
-    S_PLUS_PONSOR = "s+ponsor"
-    X_PONSOR = "xponsor"
-
-
-sponsorship_tier_costs = {
-    SponsorshipTiers.SPONSOR: 5,
-    SponsorshipTiers.S_PLUS_PONSOR: 10,
-    SponsorshipTiers.X_PONSOR: 15,
-}
-
-github_sponsors_to_entitlements = {
-    SponsorshipTiers.SPONSOR: ["sponsor-badge", "favorite-color", "page-backgrounds", ],
-    SponsorshipTiers.S_PLUS_PONSOR: ["sponsor-badge", "favorite-color", "page-backgrounds", "ai-battle-descriptions", ],
-    SponsorshipTiers.X_PONSOR: ["sponsor-badge", "favorite-color", "page-backgrounds", "ai-battle-descriptions",
-                                "assistant"],
-}
 
 
 class User(AbstractUser):
@@ -100,6 +58,7 @@ class User(AbstractUser):
     approved_to_upload_videos = models.BooleanField(_("approved to upload videos"), default=False)
     video_collection_id = models.CharField(_("video collection id"), max_length=100, blank=True, null=True)
     stripe_customer_id = models.CharField(_("stripe customer id"), max_length=100, blank=True, null=True)
+    stripe_customization_until = models.DateTimeField(null=True, blank=True)
     _stripe_entitlements = models.JSONField(_("stripe entitlements"), default=list, blank=True)
     coral_friend_url = models.URLField(_("Nintendo Switch Online app friend URL"), blank=True, null=True,
                                        validators=[URLValidator(
@@ -107,10 +66,22 @@ class User(AbstractUser):
     show_player_names = TextChoicesField(verbose_name=_("show player names"), choices_enum=PlayerNameShown,
                                          default=PlayerNameShown.ALWAYS)
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["stripe_customer_id"],
+                condition=models.Q(stripe_customer_id__isnull=False),
+                name="users_user_unique_stripe_customer_id",
+            ),
+        ]
+
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
         for field_name in ['profile_picture', 'profile_cover', 'page_background']:
+            if update_fields is not None and field_name not in update_fields:
+                continue
             image = getattr(self, field_name)
-            if image and hasattr(image, 'name'):
+            if image and not image._committed:
                 try:
                     with Image.open(image) as img:
                         img = ImageOps.exif_transpose(img)
@@ -132,17 +103,8 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
     @property
-    def entitlements(self):
-        entitlements = set(self._stripe_entitlements)
-
-        github_sponsorship_tiers = self.sponsor_tiers
-        for tier, active in github_sponsorship_tiers.items():
-            if active:
-                tier_entitlements = github_sponsors_to_entitlements[tier]
-                for entitlement in tier_entitlements:
-                    entitlements.add(entitlement)
-
-        return entitlements
+    def has_paid_customization(self):
+        return self.stripe_customization_until is not None and self.stripe_customization_until > timezone.now()
 
     @property
     def coral_friend_code(self):
@@ -155,27 +117,15 @@ class User(AbstractUser):
 
     @property
     def favorite_color(self):
-        if "favorite-color" in self.entitlements:
+        if self.has_paid_customization:
             return self.saved_favorite_color
 
     @property
     def display_sponsor_badge(self):
-        if self.github_link and self.github_link.is_sponsor:
-            return self.sponsor_tiers[SponsorshipTiers.SPONSOR] and self.github_link.is_sponsor_public
-        else:
-            return "sponsor-badge" in self.entitlements
-
-    @property
-    def sponsor_tiers(self) -> dict[SponsorshipTiers, bool]:
-        if hasattr(self, 'github_link') and self.github_link.is_sponsor:
-            sponsorship_amount = self.github_link.sponsorship_amount_usd
-        else:
-            sponsorship_amount = 0
-        return {tier: sponsorship_amount >= amount for tier, amount in sponsorship_tier_costs.items()}
-
-    @property
-    def has_splashcat_assistant(self):
-        return "assistant" in self.entitlements
+        if self.has_paid_customization:
+            return True
+        github_link = getattr(self, "github_link", None)
+        return github_link is not None and github_link.is_sponsor and github_link.is_sponsor_public
 
     def get_full_name(self):
         return self.display_name.strip()
@@ -192,14 +142,11 @@ class User(AbstractUser):
 
     @property
     def is_verified_for_export_download(self):
-        # used for data exports
-        # verified users have been on splashcat for at least 24 hours and have at least 5 battles, or are a sponsor
-        return ("sponsor-badge" in self.entitlements) or \
-            (
-                    self.date_joined < datetime.datetime.now(datetime.timezone.utc) - timedelta(days=1) and
-                    self.battles.count() >= 5 and
-                    self.verified_email
-            )
+        return (
+            self.verified_email
+            and self.date_joined < timezone.now() - timedelta(days=1)
+            and self.battles.count() >= 5
+        )
 
     def get_latest_battle(self):
         try:
@@ -251,12 +198,9 @@ class User(AbstractUser):
 
     def save_splatoon_identicon(self):
         response = requests.get('https://fancy.org.uk/api/nxapi/lhub-icon/splatoon-3')
-        image_data = BytesIO(response.content)
-        image = ContentFile(image_data.getvalue())
-
-        image_hash = hashlib.sha256(image_data.getvalue()).hexdigest()
-
-        self.profile_picture.save(f'identicon-{image_hash}.png', image, save=True)
+        image_hash = hashlib.sha256(response.content).hexdigest()
+        self.profile_picture = ContentFile(response.content, name=f'identicon-{image_hash}.png')
+        self.save(update_fields=["profile_picture"])
 
 
 def generate_key():
@@ -290,12 +234,3 @@ class ProfileUrl(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="profile_urls")
     url = models.URLField()
     is_rel_me_verified = models.BooleanField(default=False)
-
-
-class CustomAnonymousUser(django_auth_models.AnonymousUser):
-    @property
-    def entitlements(self):
-        return set()
-
-
-django_auth_models.AnonymousUser = CustomAnonymousUser

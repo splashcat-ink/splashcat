@@ -76,6 +76,6 @@ def get_video_collection_for_user(user: User):
     collection_id = response.json().get('guid')
 
     user.video_collection_id = collection_id
-    user.save()
+    user.save(update_fields=["video_collection_id"])
 
     return collection_id

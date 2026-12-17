@@ -7,7 +7,8 @@ on:
     branches: [ "main" ]
 
 env:
-  OPENAI_API_KEY: DummyKey
+  DEBUG: "True"
+  SECRET_KEY: local-ci-only
 
 jobs:
   build:
