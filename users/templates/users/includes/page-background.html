@@ -1,4 +1,4 @@
-{% if profile.page_background.url and "page-backgrounds" in profile.entitlements %}
+{% if profile.has_paid_customization and profile.page_background %}
     <div id="page-background"></div>
     <style>
         #page-background {

@@ -51,7 +51,6 @@ urlpatterns = [
     path('battles/', include('battles.urls')),
     path('videos/', include('videos.urls')),
     path('search/', include('search.urls')),
-    path('assistant/', include('assistant.urls')),
     path('embeds/', include('embed_images.urls')),
     path('sponsors/', include('sponsors.urls')),
     path('@<str:username>/', users_views.profile, name='profile'),

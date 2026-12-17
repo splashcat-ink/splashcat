@@ -1,9 +1,13 @@
 fly.toml
 .git/
 *.sqlite3
+*.sqlite3-*
 .env
+.env.*
 **/__pycache__
 node_modules/
+/data.json
 /media/
+/staticfiles/
 /static/css/*
 /static/js/*

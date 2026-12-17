@@ -1,0 +1,24 @@
+{
+	admin off
+}
+
+:8081 {
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	handle_path /battles/api/schemas/* {
+		root * /srv/schemas
+		file_server
+	}
+
+	handle_path /api/schemas/* {
+		root * /srv/schemas
+		file_server
+	}
+
+	handle {
+		respond 404
+	}
+}

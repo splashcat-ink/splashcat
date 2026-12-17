@@ -75,8 +75,8 @@ security issues. Do **not** use a public GitHub issue.
 
 ## Donating
 
-Sponsoring me will support Splashcat and its server costs. Getting the $5+ monthly tier also gives you some little
-additional features in Splashcat! For more details, see https://splashcat.ink/sponsor/.
+[Splashcat Supporter](https://splashcat.ink/sponsor/) is US$20/year and unlocks favorite colors, page backgrounds,
+and a supporter badge. You can also donate separately through [GitHub Sponsors](https://github.com/sponsors/catgirlinspace).
 
 ## Contact
 

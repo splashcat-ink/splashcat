@@ -41,7 +41,7 @@ def github_webhook(func):
 def force_primary_region(func):
     @wraps(func)
     def wrapper(request, *args, **kwargs):
-        if settings.FLY_REGION != settings.FLY_PRIMARY_REGION:
+        if settings.SPLASHCAT_FLY_RUNTIME and settings.FLY_REGION != settings.FLY_PRIMARY_REGION:
             return HttpResponse(f'Replaying in {settings.FLY_PRIMARY_REGION} because of force decorator', status=409,
                                 headers={
                                     'fly-replay': f'region={settings.FLY_PRIMARY_REGION};state=force',

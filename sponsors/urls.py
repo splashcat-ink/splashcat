@@ -1,12 +1,11 @@
-from django.contrib.auth import views as auth_views
-from django.urls import path, reverse_lazy
+from django.urls import path
 
-from sponsors.views import *
+from . import views
 
 app_name = "sponsors"
 urlpatterns = [
-    path('create-checkout-session/<str:price_id>/', create_checkout_session, name='create_checkout_session'),
-    path('webhook/', webhook_received, name='webhook_received'),
-    path('portal/', redirect_to_portal, name='redirect_to_portal'),
-    path('success/', checkout_success, name='checkout_success'),
+    path("create-checkout-session/", views.create_checkout_session, name="create_checkout_session"),
+    path("webhook/", views.webhook_received, name="webhook_received"),
+    path("portal/", views.redirect_to_portal, name="redirect_to_portal"),
+    path("success/", views.checkout_success, name="checkout_success"),
 ]

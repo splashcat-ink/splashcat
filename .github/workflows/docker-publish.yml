@@ -18,7 +18,11 @@ env:
   REGISTRY: ghcr.io
   # github.repository as <account>/<repo>
   IMAGE_NAME: ${{ github.repository }}
-
+  IMAGE_TAGS: |
+    type=ref,event=branch
+    type=ref,event=tag
+    type=ref,event=pr
+    type=sha,format=long
 
 jobs:
   build:
@@ -57,39 +61,57 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Extract metadata (tags, labels) for Docker
       # https://github.com/docker/metadata-action
-      - name: Extract Docker metadata
-        id: meta
+      - name: Extract Django image metadata
+        id: web-meta
         uses: docker/metadata-action@98669ae865ea3cffbcbaa878cf57c20bbf1c6c38
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: ${{ env.IMAGE_TAGS }}
 
-      # Build and push Docker image with Buildx (don't push on PR)
+      - name: Extract assets image metadata
+        id: assets-meta
+        uses: docker/metadata-action@98669ae865ea3cffbcbaa878cf57c20bbf1c6c38
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-assets
+          tags: ${{ env.IMAGE_TAGS }}
+
+      # Build both on one builder so assets can reuse the web layers.
       # https://github.com/docker/build-push-action
-      - name: Build and push Docker image
-        id: build-and-push
+      - name: Build and push Django image
+        id: web
         uses: docker/build-push-action@ac9327eae2b366085ac7f6a2d02df8aa8ead720a
         with:
           context: .
+          target: web
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.web-meta.outputs.tags }}
+          labels: ${{ steps.web-meta.outputs.labels }}
+          cache-from: type=gha
+
+      - name: Build and push assets image
+        id: assets
+        uses: docker/build-push-action@ac9327eae2b366085ac7f6a2d02df8aa8ead720a
+        with:
+          context: .
+          target: assets
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.assets-meta.outputs.tags }}
+          labels: ${{ steps.assets-meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-
-      # Sign the resulting Docker image digest except on PRs.
-      # This will only write to the public Rekor transparency log when the Docker
-      # repository is public to avoid leaking data.  If you would like to publish
-      # transparency data even for private images, pass --force to cosign below.
-      # https://github.com/sigstore/cosign
-      - name: Sign the published Docker image
+      # Use the OIDC identity token to sign each immutable digest with Sigstore.
+      - name: Sign the published Docker images
         if: ${{ github.event_name != 'pull_request' }}
         env:
-          # https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-an-intermediate-environment-variable
-          TAGS: ${{ steps.meta.outputs.tags }}
-          DIGEST: ${{ steps.build-and-push.outputs.digest }}
-        # This step uses the identity token to provision an ephemeral certificate
-        # against the sigstore community Fulcio instance.
-        run: echo "${TAGS}" | xargs -I {} cosign sign --yes {}@${DIGEST}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+          ASSETS_DIGEST: ${{ steps.assets.outputs.digest }}
+        run: |
+          image="${REGISTRY}/${IMAGE_NAME}"
+          image="${image,,}"
+          cosign sign --yes "${image}@${WEB_DIGEST}"
+          cosign sign --yes "${image}-assets@${ASSETS_DIGEST}"
+          printf 'Published and signed:\n\n- `%s`\n- `%s`\n' \
+            "${image}:sha-${GITHUB_SHA}@${WEB_DIGEST}" \
+            "${image}-assets:sha-${GITHUB_SHA}@${ASSETS_DIGEST}" >> "$GITHUB_STEP_SUMMARY"

@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.tokens import default_token_generator
 from django.core.paginator import Paginator, EmptyPage, InvalidPage
-from django.db import models
+from django.db import models, transaction
 from django.forms import inlineformset_factory
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
@@ -151,6 +151,7 @@ def profile_json(request, username: str):
 
     splashtag_badge_images = [(badge.image.url if badge else None) for badge in
                               splashtag['badges']] if splashtag else None
+    favorite_color = user.favorite_color
 
     return JsonResponse({
         'splashtag': {
@@ -183,7 +184,7 @@ def profile_json(request, username: str):
         'total_uploader_disconnects': total_uploader_disconnects,
         'profile_picture': user.profile_picture.url,
         'latest_battle_color': f"#{latest_battle.player.team.color.to_hex()}" if latest_battle else None,
-        'sponsor_favorite_color': f"#{user.favorite_color.to_hex()}" if user.favorite_color else None,
+        'sponsor_favorite_color': f"#{favorite_color.to_hex()}" if favorite_color else None,
     })
 
 
@@ -208,10 +209,13 @@ def profile_battle_list(request, username: str):
 
 def profile_album(request, username: str):
     user = get_object_or_404(User, username__iexact=username)
+    images = user.album_images.exclude(image="").only("image", "width", "height", "uploaded_at")
+    page = Paginator(images.order_by("-uploaded_at", "-pk"), 24).get_page(request.GET.get("page"))
 
     return render(request, 'users/profile_album.html', {
         'profile_user': user,
         'splashtag': user.get_splashtag,
+        'page': page,
     })
 
 
@@ -288,13 +292,15 @@ def github_sponsors_webhook(request):
 def user_settings(request):
     profile_url_form_set = inlineformset_factory(User, ProfileUrl, fields=["url"], can_delete_extra=False)
     if request.method == 'POST':
-        form = AccountSettingsForm(request.POST, request.FILES, instance=request.user)
-        formset = profile_url_form_set(request.POST, instance=request.user)
-        if form.is_valid() and formset.is_valid():
-            form.save()
-            formset.save()
-            tasks.validate_rel_me_links.delay(request.user.id)
-            return redirect('users:settings')
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            form = AccountSettingsForm(request.POST, request.FILES, instance=user)
+            formset = profile_url_form_set(request.POST, instance=user)
+            if form.is_valid() and formset.is_valid():
+                form.save(commit=False).save(update_fields=form.changed_data)
+                formset.save()
+                transaction.on_commit(lambda: tasks.validate_rel_me_links.delay(user.pk))
+                return redirect('users:settings')
     else:
         form = AccountSettingsForm(instance=request.user)
         formset = profile_url_form_set(instance=request.user)
@@ -421,7 +427,7 @@ def verify_email(request, user_id, token):
         return HttpResponseBadRequest()
     user.verified_email = True
     user.is_active = True
-    user.save()
+    user.save(update_fields=["verified_email", "is_active"])
     messages.add_message(request, messages.SUCCESS,
                          f'Verified email for @{user.username}!'
                          )
@@ -463,7 +469,7 @@ def request_data_export(request):
     user.data_export_pending = True
     user.last_data_export = datetime.datetime.now()
     user_request_data_export.delay(user.pk)
-    user.save()
+    user.save(update_fields=["data_export_pending", "last_data_export"])
     messages.add_message(request, messages.SUCCESS,
                          f'Requested data export for @{user.username}! You should receive an email soon.'
                          )
