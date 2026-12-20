@@ -1,8 +1,10 @@
 import os
 
 from django.conf import settings
+from django.db import InterfaceError, OperationalError, connection
 from django.http import HttpResponse
 from django.shortcuts import render
+from django.views.decorators.cache import never_cache
 
 from announcements.models import Announcement
 from battles.models import Battle
@@ -56,6 +58,16 @@ def uploaders_information(request):
 
 def health_check(request):
     return HttpResponse('okii :3')
+
+
+@never_cache
+def ready_check(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except (OperationalError, InterfaceError):
+        return HttpResponse("database unavailable", status=503)
+    return HttpResponse("ok")
 
 
 def robots_txt(request):

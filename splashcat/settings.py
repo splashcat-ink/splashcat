@@ -221,12 +221,9 @@ else:
     if SPLASHCAT_FLY_RUNTIME and FLY_REGION != FLY_PRIMARY_REGION:
         database_connection_details["PORT"] = 5433
 
-    if database_connection_details.get("OPTIONS"):
-        database_connection_details["OPTIONS"]["pool"] = True
-    else:
-        database_connection_details["OPTIONS"] = {
-            "pool": True,
-        }
+    # Finish waiting for a pool slot before Daphne can kill a disconnected
+    # request (10 s), which can interrupt Django's connection cleanup.
+    database_connection_details.setdefault("OPTIONS", {})["pool"] = {"timeout": 5}
 
     DATABASES = {
         "default": database_connection_details,

@@ -29,7 +29,7 @@ from indexnow.views import indexnow_api_key
 from splashcat.oidc_provider_settings import openid_auth
 from splashcat.schema import schema
 from splashcat.sitemaps import StaticViewSitemap
-from splashcat.views import home, sponsor, uploaders_information, health_check, robots_txt, legal, ads_txt, about
+from splashcat.views import home, sponsor, uploaders_information, health_check, ready_check, robots_txt, legal, ads_txt, about
 from users.sitemaps import UsersSitemap
 
 sitemaps = {
@@ -62,6 +62,7 @@ urlpatterns = [
     path('about/', about, name='about'),
     path('uploaders-information/', uploaders_information, name='uploaders_information'),
     path('health-check/', health_check, name='health_check'),
+    path('ready-check/', ready_check, name='ready_check'),
     path('i18n/', include('django.conf.urls.i18n')),
     path('openid/', include('oidc_provider.urls', namespace='oidc_provider')),
     path('robots.txt', robots_txt, name='robots_txt'),
