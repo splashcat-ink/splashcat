@@ -1,10 +1,9 @@
 // Global JS ran on every page
 import * as htmx from "htmx.org";
 import "./htmx-ext/loading-states.js";
-import {browserInit as initHyperscript} from "hyperscript.org";
+import "hyperscript.org";
 import Idiomorph from "idiomorph";
 
-initHyperscript();
 window.htmx = htmx;
 
 // copied from idiomorph/dist/idiomorh-ext.js
